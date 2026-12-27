@@ -13,3 +13,6 @@ The GitHub Actions workflow builds an Android APK and uploads it as an artifact 
 
 ## Important
 This is an early prototype. Hand tracking/controller pose mapping and locomotion tuning must be tested on a real Quest headset. The first APK is a technical test, not a finished game.
+
+
+Build automation is configured through GitHub Actions (`Build EmptyBoxVR APK`).
