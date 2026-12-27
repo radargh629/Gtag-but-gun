@@ -85,12 +85,12 @@ func _build_xr_rig() -> void:
 
     left_controller = XRController3D.new()
     left_controller.tracker = &"left_hand"
-    left_controller.pose = &"aim"
+    left_controller.pose = &"default"
     origin.add_child(left_controller)
 
     right_controller = XRController3D.new()
     right_controller.tracker = &"right_hand"
-    right_controller.pose = &"aim"
+    right_controller.pose = &"default"
     origin.add_child(right_controller)
 
     left_hand_mesh = _make_hand_visual(Color(0.25, 0.65, 1.0))
