@@ -165,7 +165,7 @@ func _trigger_down(controller: XRController3D) -> bool:
 
 func _cycle_mode(direction: int) -> void:
     var count := 3
-    movement_mode = ((int(movement_mode) + direction + count) % count) as MovementMode
+    movement_mode = posmod(int(movement_mode) + direction, count)
     velocity = Vector3.ZERO
     left_ready = false
     right_ready = false
