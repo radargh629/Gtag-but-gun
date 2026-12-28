@@ -61,8 +61,8 @@ jobs:
       - name: Validate project
         run: godot --headless --editor --path . --quit
 
-      - name: Export APK
-        run: godot --headless --path . --export-debug "Meta Quest" EmptyBoxVR.apk
+      - name: Install Android build template and export APK
+        run: godot --headless --editor --path . --install-android-build-template --export-debug "Meta Quest" EmptyBoxVR.apk
 
       - name: Verify APK exists
         run: test -s EmptyBoxVR.apk
