@@ -14,6 +14,8 @@ enum MovementMode { SMOOTH, TELEPORT, GORILLA }
 var movement_mode: MovementMode = MovementMode.SMOOTH
 var menu_open := false
 var menu_was_pressed := false
+var menu_axis_latched := false
+var prompt_time_left := 5.0
 var teleport_was_pressed := false
 
 var xr_interface: XRInterface
@@ -40,6 +42,7 @@ func _ready() -> void:
         get_viewport().use_xr = true
     else:
         push_warning("OpenXR is not active. The scene can still be inspected in desktop mode.")
+    prompt_time_left = 5.0
     _refresh_mode_display()
 
 func _build_room() -> void:
@@ -148,9 +151,11 @@ func _refresh_mode_display() -> void:
     if not is_instance_valid(mode_label):
         return
     if menu_open:
-        mode_label.text = "MOVEMENT SETTINGS\n< " + _mode_name() + " >\nMove LEFT STICK to change\nPress MENU to close"
+        mode_label.visible = true
+        mode_label.text = "MOVEMENT SETTINGS\\n< " + _mode_name() + " >\\nLEFT STICK LEFT / RIGHT TO CHANGE\\nMENU BUTTON OR Y TO CLOSE"
     else:
-        mode_label.text = "MOVEMENT: " + _mode_name() + "\nPress MENU for settings"
+        mode_label.text = "MOVEMENT: " + _mode_name() + "\\nPRESS LEFT MENU BUTTON FOR SETTINGS"
+        mode_label.visible = prompt_time_left > 0.0
 
 func _read_stick(controller: XRController3D) -> Vector2:
     if not is_instance_valid(controller):
@@ -158,7 +163,9 @@ func _read_stick(controller: XRController3D) -> Vector2:
     return controller.get_vector2("primary")
 
 func _menu_button_down() -> bool:
-    return left_controller.is_button_pressed("menu")
+    # Godot OpenXR calls the Quest Touch menu input "menu_button".
+    # Y is a backup toggle if a runtime does not expose the menu binding.
+    return left_controller.is_button_pressed("menu_button") or left_controller.is_button_pressed("by_button")
 
 func _trigger_down(controller: XRController3D) -> bool:
     return controller.get_float("trigger") > 0.75
@@ -175,18 +182,33 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(origin):
         return
 
+    # The startup/help prompt and the mode confirmation disappear after five seconds.
+    if not menu_open and prompt_time_left > 0.0:
+        prompt_time_left = maxf(0.0, prompt_time_left - delta)
+        if prompt_time_left <= 0.0:
+            mode_label.visible = false
+
     var menu_pressed := _menu_button_down()
     if menu_pressed and not menu_was_pressed:
         menu_open = not menu_open
+        if menu_open:
+            menu_axis_latched = true
+        else:
+            prompt_time_left = 5.0
         _refresh_mode_display()
     menu_was_pressed = menu_pressed
 
     var left_stick := _read_stick(left_controller)
     if menu_open:
-        if left_stick.x > 0.65:
+        # Change only once per deliberate stick flick, not every physics frame.
+        if absf(left_stick.x) < 0.25:
+            menu_axis_latched = false
+        elif not menu_axis_latched and left_stick.x > 0.65:
             _cycle_mode(1)
-        elif left_stick.x < -0.65:
+            menu_axis_latched = true
+        elif not menu_axis_latched and left_stick.x < -0.65:
             _cycle_mode(-1)
+            menu_axis_latched = true
         return
 
     if movement_mode == MovementMode.SMOOTH:
@@ -204,7 +226,7 @@ func _smooth_move(move_input: Vector2, turn_input: Vector2, delta: float) -> voi
     var right := head_basis.x
     right.y = 0.0
     right = right.normalized()
-    var direction := (right * move_input.x - forward * move_input.y)
+    var direction := (right * move_input.x + forward * move_input.y)
     if direction.length_squared() > 1.0:
         direction = direction.normalized()
     velocity.x = direction.x * WALK_SPEED
